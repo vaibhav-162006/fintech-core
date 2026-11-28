@@ -11,6 +11,7 @@ import { read } from "node:fs";
 import { log } from "node:console";
 
 let BASE_URL = '';
+
 let server : any;
 before(async ()=> {
     await new Promise((resolve) => {
@@ -19,6 +20,8 @@ before(async ()=> {
     BASE_URL = 'http://127.0.0.1:' + server.address().port;
 })
 const RUN = Date.now();
+let customer = {userId: 0, token: ''};
+let reviewer = {userId: 0, token: ''};
 
 async function balanceOf(accountId : number){
     const result = await pool.query(
@@ -27,6 +30,8 @@ async function balanceOf(accountId : number){
     );
     return Number(result.rows[0].balance);
 }
+customer = await userWithToken('shared-customer' , 'customer');
+reviewer = await userWithToken('shared-reviewer' , 'reviewer');
 
 async function createAccount(name : string, fundingPaise: number){
     const created = await pool.query(
