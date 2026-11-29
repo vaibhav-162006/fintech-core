@@ -260,3 +260,11 @@
 - decided_by comes from the verified token, never from the request body.
 - Separation of duties: a reviewer cannot approve a payment sent from their own account. It cannot stop collusion with a different reviewer.
 - Accounts with no owner match nobody, so Treasury and seed accounts cannot be used through the API.
+
+## Day 34 - Protecting the routes (done)
+- 401 means "I do not know who you are" (no, forged or expired token); 403 means "I know who you are and you may not do this" (wrong role, or someone else's account).
+- A token only says who you are. The server must still compare the caller with the resource on every request, or a customer can name someone else's account with their own valid token.
+- decided_by comes from the verified token, never from the request body.
+- Separation of duties: a reviewer cannot approve a payment sent from their own account. It cannot stop collusion with a different reviewer.
+- Bug: the test helper defaulted to the customer's token for approve, so every approve got 403. When a request is refused, look at whose token it carries and read the error body.
+- Accounts with no owner match nobody, so Treasury and seed accounts cannot be used through the API.

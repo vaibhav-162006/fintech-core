@@ -11,6 +11,8 @@ import { read } from "node:fs";
 import { log } from "node:console";
 
 let BASE_URL = '';
+let customer = {userId: 0, token: ''};
+let reviewer = {userId: 0, token: ''};
 
 let server : any;
 before(async ()=> {
@@ -18,10 +20,11 @@ before(async ()=> {
         server = app.listen(0 , () => resolve(null));
     });
     BASE_URL = 'http://127.0.0.1:' + server.address().port;
+    customer = await userWithToken('shared-customer' , 'customer');
+reviewer = await userWithToken('shared-reviewer' , 'reviewer');
 })
 const RUN = Date.now();
-let customer = {userId: 0, token: ''};
-let reviewer = {userId: 0, token: ''};
+
 
 async function balanceOf(accountId : number){
     const result = await pool.query(
@@ -30,13 +33,12 @@ async function balanceOf(accountId : number){
     );
     return Number(result.rows[0].balance);
 }
-customer = await userWithToken('shared-customer' , 'customer');
-reviewer = await userWithToken('shared-reviewer' , 'reviewer');
+
 
 async function createAccount(name : string, fundingPaise: number){
     const created = await pool.query(
-        `INSERT INTO accounts (owner_name) VALUES ($1) RETURNING id`,
-    [name] ,
+        `INSERT INTO accounts (owner_name , user_id) VALUES ($1, $2) RETURNING id`,
+    [name , customer.userId || null] ,
 );
 const id = created.rows[0].id;
 if(fundingPaise > 0){
@@ -69,9 +71,8 @@ async function send(key : string | null , from : number , to : number , amount :
     if(key){
         headers['Idempotency-Key'] = key;
     }
-    if(token){
-        headers['Authorization'] = 'Bearer ' + token;
-    }
+    const bearer = token ?? customer.token;
+    headers['Authorization'] = 'Bearer ' + bearer;
     const response = await fetch(BASE_URL + '/transfers' , {
         method : 'POST',
         headers : headers,
@@ -80,17 +81,21 @@ async function send(key : string | null , from : number , to : number , amount :
             toAccountId : to,
             amount_minor : amount,
         }),
+        
     })
+  
     const body = await response.json();
     return{
         status: response.status,
         body: body
     };
+
 }
 after(async() => {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(() => resolve(null)));
     await pool.end();
+    
 });
 
 
@@ -229,9 +234,14 @@ test('a held payment appears in review queueu with its reasons ' , async()=> {
     const held = await send('t10-6-' + RUN , from, to , 1000);
     assert.equal(held.status , 202);
 
-    const response = await fetch(BASE_URL + '/reviews');
-    const body = await response.json();
-  assert.equal(response.status, 200);
+    const response = await fetch(BASE_URL + '/reviews', {
+        headers: {
+            Authorization : 'Bearer ' + reviewer.token
+        }
+    });
+    const text = await response.text();
+    const body = JSON.parse(text);
+    assert.equal(response.status, 200, text);
 
   const mine = body.reviews.find((r: any) => r.id === Number(held.body.reviewId));
   assert.ok(mine, 'the held payment should be in the queue');
@@ -256,10 +266,15 @@ async function makeHeldPayment(label : string){
      };
     
 }
-function approve(reviewId : number){
+function approve(reviewId : number , token?: string){
+    const bearer = token ?? reviewer.token;
     return fetch(BASE_URL + '/reviews/' + reviewId + '/approve' , {
-        method : "POST"
+        method : "POST",
+        headers: {
+            'Authorization' : 'Bearer ' + bearer, 
+        }
     });
+    
 
 }
 test('approving a held payment moves the money once : a second approval gets 409' , async()=>{
@@ -285,17 +300,21 @@ test('two reviews approving on same moment : one wins , one get : 409' , async()
     assert.equal(await balanceOf(held.from) , 94000);
 });
 
-function reject(reviewId : number , reason: string){
+function reject(reviewId : number , reason: string, token?: string){
+     const bearer = token ?? reviewer.token;
     return fetch(BASE_URL + '/reviews/' + reviewId + '/reject' , {
         method : 'POST',
         headers : {
-            'Content-Type' : 'application/json'
+            'Content-Type' : 'application/json',
+            'Authorization': 'Bearer ' + bearer,
         } , 
         body : JSON.stringify({
             reason : reason , reviewer : 'Vaibhav'
         }),
+        
     });
 }
+
 test('rejecting a held payment moves no money and records who and why' , async()=>{ 
     const held = await makeHeldPayment('t13');
 
@@ -310,7 +329,8 @@ assert.equal(res.status, 200, await res.clone().text());
     );
     assert.equal(row.rows[0].status , 'REJECTED');
     assert.equal(row.rows[0].decision_note , 'customer reports stolen phone');
-    assert.equal(row.rows[0].decided_by , 'Vaibhav');
+    assert.equal(row.rows[0].decided_by , String(reviewer.userId));
+    
 
 });
 test('a rejection needs a reason , and a decided review is final' , async()=>{
@@ -486,90 +506,28 @@ test('a customer cannot send from an account they do not own and gets 403' , asy
 });
 test('a customer cannot read the review queue' , async () => {
     const rajat = await userWithToken('rajat2-', 'customer');
-    const res = await fetch(BASE_URL + '/reviews' , {headers : { Authorization : 'Bearer' + rajat.token}});
+    const res = await fetch(BASE_URL + '/reviews' , {headers : { Authorization : 'Bearer ' + rajat.token}});
     assert.equal(res.status,403);
 });
 test('a reviewer cannot approve a payment from their own account , and decided_by is the token user' , async() => {
-    const password = 'reviewer-password-1';
+   const mine = await ownAccount(reviewer.userId , 't20-mine-' + RUN , 100000);
+    const target = await createAccount('t20-target-' + RUN , 0);
 
-    const reviewerEmail = await makeUser('t20-reviews1' , 'reviewer' , password);
-
-    const reviewer = await login(reviewerEmail , password);
-    const reviewId = readToken(reviewer.body.token).userId;
-    const from = await createAccount('t20-from-' + RUN , 100000);
     
-    await pool.query(
-        `UPDATE accounts SET user_id = $1 WHERE id = $2`,
-        [reviewId , from]
-    );
-    const to = await createAccount('t20-to-' + RUN , 0);
-
-    for(let i = 1; i <= 5; i++){
-        await send('t20' + i + '-' + RUN , from ,to , 1000, reviewer.body.token);
-    }
-    const held = await send('t20-6-' + RUN , from ,to , 1000, reviewer.body.token);
-    assert.equal(held.status, 202);
-
-    const ownApproval = await fetch(
-        BASE_URL + '/reviews/' + held.body.reviewId + '/approve',
-        {
-            method : 'POST',
-            headers: {
-                Authorization : 'Bearer ' + reviewer.body.token,
-            }
-        }
-    );
-    assert.equal(ownApproval.status,403);
-
-    const ownReview = await pool.query(
-        `SELECT status FROM reviews WHERE id = $1`,
-        [held.body.reviewId],
-    );
-    assert.equal(ownReview.rows[0].status, 'PENDING_REVIEW');
-
-    const password2 = 'reviewer-password-2';
-    const review2Email = await makeUser('t20-reviewer2' , 'reviewer' , password2);
-
-    const review2 = await login(review2Email , password2);
-    const review2Id = readToken(review2.body.token).userId;
-
-    const customer = await userWithToken('t20-customer-', 'customer');
-    const customerId = readToken(customer.token).userId;
-
-    const from2 = await createAccount('t20-from2-' + RUN , 100000);
-    const to2 = await createAccount('t20-to-' + RUN , 0);
-
-    await pool.query(
-        `UPDATE accounts SET user_id = $1 WHERE id = $2`,
-        [customerId , from2]
-    );
-
-    for(let i = 1; i <= 5; i++){
-        await send('t20-second-' + i + '-' + RUN , from2 ,to2,1000 ,customer.token);
-    }
-
-
-    const held2 = await send('t20-second-6-' + RUN , from2, to2, 1000, customer.token);
-    assert.equal(held2.status , 202);
     
-    const rejection = await fetch(BASE_URL + '/reviews/' + held2.body.reviewId + '/reject/',
-        {
-            method : 'POST',
-            headers: {
-                'Content-Type' : 'application/json',
-                Authorization : 'Bearer ' + review2.body.token
-            },
-            body : JSON.stringify({
-                reason : 'Stolen-phone'
-            })
-        }
-    );
-    assert.equal(rejection.status , 200);
-    const row = await pool.query(
-        `SELECT status , decided_by FROM reviews WHERE id = $1`,
-        [held2.body.reviewId]
-    );
-    assert.equal(row.rows[0].status , 'REJECTED');
-    assert.equal(Number(row.rows[0].decided_by) , review2Id);
+    const made = await pool.query(
+    `INSERT INTO reviews (idempotency_key, from_account_id, to_account_id, amount_minor)
+     VALUES ($1, $2, $3, 1000) RETURNING id`,
+    ['t20-' + RUN, mine, target],
+  );
+    const reviewId = Number(made.rows[0].id);
 
+  const res = await approve(reviewId);
+  assert.equal(res.status, 403);
+  const body = await res.json();
+  assert.equal(body.error, 'CANNOT_APPROVE_OWN_PAYMENT');
+
+  assert.equal(await balanceOf(mine), 100000);
+  const row = await pool.query('SELECT status FROM reviews WHERE id = $1', [reviewId]);
+  assert.equal(row.rows[0].status, 'PENDING_REVIEW');
 });

@@ -10,7 +10,7 @@ import { stat } from "node:fs";
 const app = express();
 app.use(express.json());
 
-app.post('/transfers' ,requireAuth , requireRole,  async(req,res) => {
+app.post('/transfers' ,requireAuth , requireRole('customer'),  async(req,res) => {
     const key = req.header('Idempotency-Key');
     const body = req.body ?? {};
     const fromAccountId = body.fromAccountId;
@@ -50,8 +50,8 @@ if (found.rows.length !== 2) {
   return;
 }
 const caller = (req as any).caller as {userId : number; role : string};
-const ownerRow = await pool.query('SELECT user_Id FROM accounts WHERE id = $1' , [fromAccountId]);
-if(ownerRow.rows.length === 0 || ownerRow.rows[0].user_Id !== caller.userId){
+const ownerRow = await pool.query('SELECT user_id FROM accounts WHERE id = $1' , [fromAccountId]);
+if(ownerRow.rows.length === 0 || Number(ownerRow.rows[0].user_id !== caller.userId)){
     res.status(403).json({
         error: "NOT_YOUR_ACCOUNT"
     });
@@ -139,7 +139,7 @@ app.get("/accounts/:id/balance" , async(req,res)=> {
 
 });
 
-app.get('/reviews' , requireAuth , requireRole,async(req, res) => {
+app.get('/reviews' , requireAuth , requireRole('reviewer'),async(req, res) => {
     const result = await pool.query(
         `SELECT r.id, r.idempotency_key, r.from_account_id,r.to_account_id,
         r.amount_minor , r.created_at , d.score , d.reasons
@@ -163,7 +163,7 @@ app.get('/reviews' , requireAuth , requireRole,async(req, res) => {
     })
 })
 
-app.post('/reviews/:id/approve' ,requireAuth , requireRole,async(req,res) => {
+app.post('/reviews/:id/approve' ,requireAuth , requireRole('reviewer'),async(req,res) => {
     const id = Number(req.params.id);
     if(!Number.isInteger(id)){
         res.status(400).json({
@@ -199,7 +199,7 @@ app.post('/reviews/:id/approve' ,requireAuth , requireRole,async(req,res) => {
         }
         const sender = await client.query('SELECT user_id FROM accounts WHERE id = $1' , [review.from_account_id]);
         const caller = (req as any).caller as {userId : number};
-        if(sender.rows[0] && sender.rows[0].user_Id === caller.userId){
+        if(sender.rows[0] && Number(sender.rows[0].user_id) === Number(caller.userId)){
             await client.query('ROLLBACK');
             res.status(403).json({error : 'CANNOT_APPROVE_OWN_PAYMENT'});
             return;
@@ -255,7 +255,7 @@ app.post('/reviews/:id/approve' ,requireAuth , requireRole,async(req,res) => {
 
 });
 
-app.post('/reviews/:id/reject' , requireAuth , requireRole ,async(req,res) =>{
+app.post('/reviews/:id/reject' , requireAuth , requireRole('reviewer') ,async(req,res) =>{
     const id = Number(req.params.id);
     if(!Number.isInteger(id)){
         res.status(409).json({
