@@ -268,3 +268,34 @@
 - Separation of duties: a reviewer cannot approve a payment sent from their own account. It cannot stop collusion with a different reviewer.
 - Bug: the test helper defaulted to the customer's token for approve, so every approve got 403. When a request is refused, look at whose token it carries and read the error body.
 - Accounts with no owner match nobody, so Treasury and seed accounts cannot be used through the API.
+
+## Day 35 — Protecting the Balance Endpoint
+
+### What I implemented
+- Added `requireAuth` middleware to GET /accounts/:id/balance.
+- Customers can view only their own account balances.
+- Reviewers can view balances of any account.
+- Added account ownership verification using user_id.
+- Unauthenticated requests receive 401.
+- Unauthorized account access receives 403.
+- Nonexistent accounts return 404.
+
+### Tests added
+- No token returns 401.
+- Forged token returns 401.
+- Customer can read their own balance.
+- Customer cannot read another customer's balance.
+- Reviewer can read another customer's balance.
+- Nonexistent account returns 404 for authenticated users.
+
+### Key concepts learned
+- Authentication identifies the user.
+- Authorization checks user permissions.
+- A valid JWT does not automatically grant access to every resource.
+- Account ownership must be verified on the server.
+
+### Result
+- All 30 tests passed.
+- Changes pushed to GitHub.
+
+Day 35 completed.
