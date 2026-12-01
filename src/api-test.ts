@@ -562,9 +562,18 @@ test('customer cannot read another customer account balance' , async ()=> {
     const res = await fetch(BASE_URL + '/accounts/' + accountId + '/balance' , {
         headers : {Authorization : 'Bearer ' + customer.token}
     });
-    assert.equal(res.status , 200);
+     assert.equal(res.status, 403);
+});
+test('reviewer can read another customer account balance', async () => {
+    const accountId = await createAccount('balance-reviewer-' + RUN, 75000);
+
+    const res = await fetch(BASE_URL + '/accounts/' + accountId + '/balance', {
+        headers: { Authorization: 'Bearer ' + reviewer.token }
+    });
+
+    assert.equal(res.status, 200);
     const body = await res.json() as any;
-    assert.equal(body.balanceMinor , 75000);
+    assert.equal(body.balanceMinor, 75000);
 });
 test('authenticated user gets 404 for a nonexistent account ' , async() => {
     const res = await fetch(BASE_URL + '/accounts/999999999/balance' , {
