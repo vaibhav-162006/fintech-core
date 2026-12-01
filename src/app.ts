@@ -109,7 +109,7 @@ const verdict = await screenTransfer(key , fromAccountId , toAccountId ,amount_m
 }
 
 })
-app.get("/accounts/:id/balance" , async(req,res)=> {
+app.get("/accounts/:id/balance" , requireAuth , async(req,res)=> {
     const id = Number(req.params.id);
     if(!Number.isInteger(id)){
         res.status(400).json({
