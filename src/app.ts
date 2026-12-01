@@ -118,13 +118,25 @@ app.get("/accounts/:id/balance" , async(req,res)=> {
         return;
     }
     const account = await pool.query(
-        `SELECT id,owner_name  FROM accounts WHERE id = $1`,
+        `SELECT id,owner_name , user_id  FROM accounts WHERE id = $1`,
         [id],
     );
     if(account.rows.length === 0){
         res.status(404).json({
             error: "account not found"
         })
+        return;
+    }
+    const caller = (req as any).caller as{
+        userId:number;
+        role:string;
+    };
+    if(caller.role !== 'reviewer' && 
+        Number(account.rows[0].user_id) !== Number(caller.userId)
+    ){
+        res.status(403).json({
+            error : 'NOT_YOUR_ACCOUNT'
+        });
         return;
     }
     const result = await pool.query(
