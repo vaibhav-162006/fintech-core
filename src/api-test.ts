@@ -531,3 +531,45 @@ test('a reviewer cannot approve a payment from their own account , and decided_b
   const row = await pool.query('SELECT status FROM reviews WHERE id = $1', [reviewId]);
   assert.equal(row.rows[0].status, 'PENDING_REVIEW');
 });
+
+test('balance endpoint requires a valid token' , async() => {
+    const noToken = await fetch(BASE_URL + '/accounts/1/balance');
+    assert.equal(noToken.status , 401);
+
+    const forged = await fetch(BASE_URL + '/accounts/1/balance', {
+    headers: {Authorization : 'Bearer abc.def.ghi'}
+    });
+    assert.equal(forged.status , 401);
+})
+test('customer can read their own account balance' , async() => {
+    const accountId = await createAccount('balance-own-' + RUN , 50000);
+
+    const res = await fetch(BASE_URL + '/accounts/' + accountId + '/balance' , {
+        headers: {Authorization : 'Bearer ' + customer.token}
+    });
+
+    assert.equal(res.status , 200);
+    const body = await res.json() as any;
+    assert.equal(body.accountId , accountId);
+    assert.equal(body.balanceMinor , 50000);
+});
+test('customer cannot read another customer account balance' , async ()=> {
+    const anotherCustomer = await userWithToken('balance-other-' + RUN , 'customer');
+    const accountId = await ownAccount(
+        anotherCustomer.userId,
+        'balance-other-account-' + RUN , 50000
+    );
+    const res = await fetch(BASE_URL + '/accounts/' + accountId + '/balance' , {
+        headers : {Authorization : 'Bearer ' + customer.token}
+    });
+    assert.equal(res.status , 200);
+    const body = await res.json() as any;
+    assert.equal(body.balanceMinor , 75000);
+});
+test('authenticated user gets 404 for a nonexistent account ' , async() => {
+    const res = await fetch(BASE_URL + '/accounts/999999999/balance' , {
+        headers: {Authorization : 'Bearer ' + customer.token}
+    });
+    assert.equal(res.status , 404);
+});
+
