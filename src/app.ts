@@ -6,6 +6,7 @@ import { verifyPassword, signToken } from "./auth";
 import { requireAuth , requireRole } from "./guard";
 import { error } from "node:console";
 import { stat } from "node:fs";
+import { BADFLAGS } from "node:dns";
 
 const app = express();
 app.use(express.json());
@@ -110,47 +111,7 @@ const verdict = await screenTransfer(key , fromAccountId , toAccountId ,amount_m
 }
 
 })
-app.get("/accounts/:id/balance" , requireAuth , async(req,res)=> {
-    const id = Number(req.params.id);
-    if(!Number.isInteger(id)){
-        res.status(400).json({
-            error: "account id must be a whole number"
-        })
-        return;
-    }
-    const account = await pool.query(
-        `SELECT id,owner_name , user_id  FROM accounts WHERE id = $1`,
-        [id],
-    );
-    if(account.rows.length === 0){
-        res.status(404).json({
-            error: "account not found"
-        })
-        return;
-    }
-    const caller = (req as any).caller as{
-        userId:number;
-        role:string;
-    };
-    if(caller.role !== 'reviewer' && 
-        Number(account.rows[0].user_id) !== Number(caller.userId)
-    ){
-        res.status(403).json({
-            error : 'NOT_YOUR_ACCOUNT'
-        });
-        return;
-    }
-    const result = await pool.query(
-        `SELECT COALESCE(SUM(CASE WHEN direction = 'CREDIT' THEN amount_minor ELSE -amount_minor END) , 0) AS balance FROM journal_entries WHERE account_id = $1`,
-        [id],
-    );
-    res.json({
-        accountId : id,
-        owner: account.rows[0].owner_name,
-        balanceMinor : Number(result.rows[0].balance),
-    });
 
-});
 
 app.get('/reviews' , requireAuth , requireRole('reviewer'),async(req, res) => {
     const result = await pool.query(
@@ -354,6 +315,54 @@ app.post('/auth/login' , async(req,res) => {
     }
     res.json({
         token : signToken({id: user.id , role: user.role})
+    });
+});
+
+app.get('/me/accounts' , requireAuth , async(req,res) => {
+    const caller = (req as any).caller as {userId: number};
+    const result = await pool.query(
+        'SELECT id , owner_name , balance_minor FROM accounts WHERE user_id = $1 ORDER BY id',
+        [caller.userId],
+
+    );
+    res.json({
+        accounts : result.rows.map((r) => ({
+            id: Number(r.id),
+            name : r.owner_name,
+            balanceMinor: Number(r.balance_minor),
+        })),
+    });
+});
+app.get('/accounts/:id/balance' , requireAuth , async(req ,res) => {
+    const id = Number(req.params.id);
+    if(!Number.isInteger(id)){
+        res.status(400).json({
+            error: 'account id must be whole number'
+        });
+        return;
+    }
+    const caller = (req as any).caller as {userId : number; role : string};
+    const found = await pool.query(
+        'SELECT id,owner_name, user_id , balance_minor FROM accounts WHERE id = $1',
+        [id],
+    );
+    if(found.rows.length === 0){
+        res.status(404).json({
+            error : 'account not found'
+        });
+        return;
+    }
+    const account = found.rows[0];
+    if(caller.role !== 'reviewer' && account.user_id !== caller.userId){
+        res.status(403).json({
+            error : 'NOT_YOUR_ACCOUNT'
+        });
+        return;
+    }
+    res.json({
+        accountId: id,
+        owner : account.owner_name,
+        balanceMinor: Number(account.balance_minor)
     });
 });
 export default app;
