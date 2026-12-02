@@ -9,6 +9,7 @@ import { stat } from "node:fs";
 
 const app = express();
 app.use(express.json());
+app.use(express.static('public'));
 
 app.post('/transfers' ,requireAuth , requireRole('customer'),  async(req,res) => {
     const key = req.header('Idempotency-Key');
