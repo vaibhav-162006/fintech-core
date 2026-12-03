@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Fintech-Core</title>
+        <style>
+            body{
+                font-family: system-ui, sans-serif;
+                max-width:640px;
+                margin: 2rem auto;
+                padding : 0.1 rem;
+                color:#222;
+            }
+            input, button{
+                font-size: 1rem;
+                padding:0.5rem;
+                margin:0.25rem 0;
+            }
+            input{
+                width:100%;
+                box-sizing:border-box;
+            }
+            .error{
+                color:#b00020;
+            }
+            .card{
+                border:1px solid #ddd;
+                border-radius: 8px;
+                padding:1rem;
+                margin:0.75 rem 0;
+            }
+            .amount{
+                font-size: 1rem;
+                font-weight:600;
+            }
+            .muted:{
+                color:#666;
+                font-size: 0.9rem;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Fintech-Core</h1>
+        
+        <section id = "login">
+            <h2>Login</h2>
+            <p class = "muted">Demo customer: demo-customer@example.com / demo-password-1</p>
+            <input id = "email" type="email" placeholder="Email" autocomplete = "username"/>
+            <input id = "password" type="password" placeholder="Password" autocomplete = "current-password"/>
+            <button id= "loginButton">Log in</button>
+            <p id="loginError" class = "error"></p>
+        </section>
+         <section id ="app" hidden>
+            <h2>Your Account</h2>
+            <div id="accounts"></div>
+            <button id="logoutButton">Log out</button>
+           <p id="appError" class = "error"></p>
+         </section>
+         <script>
+            const TOKEN_KEY = 'token';
+
+            function money (paise){
+                return "\u2089" + (paise/100).toFixed(2);
+
+            }
+            async function api(path , options){
+                const opts = options || {};
+                const headers = Object.allign({'Content-Type' : 'application/json'}, opts.headers || {});
+                const token = sessionStorage.getItem(TOKEN_KEY);
+                if(token){
+                    headers['Authorization'] = 'Bearer ' + token;
+                }
+                const response = await fetch(path, Object.assign({} , opts , {headers: headers}));
+                let body = null;
+                try {body = await response.json();} catch(e) {body = null;}
+                return{status:response.status , body:body};
+            }
+            function show (which){
+                document.getElementById('login').hidden = (which !== 'login');
+                document.getElementById('app').hidden = (which !== 'app');
+            }
+            async function login(){
+                const error = document.getElementById('loginError');
+                error.textContent = '';
+                try{
+                    const res = await api('/auth/login',{
+                        method: 'POST',
+                        body: JSON.stringify({
+                            email: document.getElementById('email').value,
+                            password: document.getElementById('password').value,
+
+                        }),
+                    });
+                    if(res.status === 200){
+                        sessionStorage.setItem(TOKEN_KEY,res.body.token);
+                        await loadAccounts();
+                    }else if(res.status === 401){
+                        error.textContent= "Wrong Email or Password"
+                    }else if(res.status === 400){
+                        error.textContent = 'Please enter email or a password'
+                    }else{
+                        error.textContent ='Something went wrong on our side Please try again.'
+                    }
+
+                } catch (e){
+                    error.textContent = 'Cannot reach the server'
+                }
+            }
+            async function loadAccounts(){
+                const error = document.getElementById('appError');
+                error.textContent = '';
+                try{
+                    const res = await api('/me/accounts');
+                    if(res.status === 401){
+                        sessionStorage.removeItem(TOKEN_KEY);
+                        show('login');
+                        document.getElementById('loginError').textContent = "Your session is Ended . Please log in again.";
+                        return;
+                    }
+                    if(res.status !== 200){
+                        error.textContent = 'Could not oad your accounts';
+                        return;
+                    }
+                    const box = document.getElementById('accounts');
+                    box.replaceChildren();
+                    if(res.body.account.length === 0){
+                        const none = document.createElement('p');
+                        none.textContent = 'This user has no accounts.';
+                        box.appendChild(none);
+                    }
+                    for(const account of res.body.accounts){
+                        const card = document.createElement('div');
+                        card.className = 'card';
+
+                        const name = document.createElement('div');
+                        name.textContent = account.name;
+
+                        const amount = document.createElement('div');
+                        amount.className = 'amount';
+                        amount.textContent = money(account.balanceMinor);
+
+                        const id = document.createElement('div');
+                        id.className = 'muted';
+                        id.textContent = 'account number ' + account.id;
+
+                        card.append(name, amount ,id);
+                        box.appendChild(card);
+                    }
+                    show('app');
+
+                } catch(e){
+                    error.textContent = 'Cannot reach the server'
+                }
+            }
+            function logout(){
+                sessionStorage.removeItem('TOKEN_KEY');
+                show('login');
+            }
+            document.getElementById('loginButton').addEventListener('click' , login);
+            document.getElementById('logoutButton').addEventListener('click' , logout);
+            if(sessionStorage.getItem('TOKEN_KEY')){
+                loadAccounts();
+            } else{
+                show('login');
+            }
+         </script>
+    </body>
+    </html> 
