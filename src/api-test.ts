@@ -581,4 +581,41 @@ test('authenticated user gets 404 for a nonexistent account ' , async() => {
     });
     assert.equal(res.status , 404);
 });
+test('/me/accounts needs a token and lists only the caller\'s accounts' , async() => {
+    const none = await fetch(BASE_URL + '/me/accounts');
+    assert.equal(none.status,401);
 
+    const mine = await ownAccount(customer.userId , 't21-mine-' + RUN , 5000);
+    const res = await fetch(BASE_URL + '/me/accounts' , {headers: {Authorization: 'Bearer ' + customer.token}});
+    assert.equal(res.status , 200);
+
+    const body = await res.json();
+    const found = body.account.find((a: any) => a.id === mine);
+    assert.ok(found , 'own account should be listed');
+    assert.equal(found.balanceMinor, 5000);
+
+    const other = await userWithToken('t21-other-' , 'customer');
+    const res2 = await fetch(BASE_URL + '/me/accounts' , { headers : {Authorization: 'Bearer ' + other.token}});
+    const body2 = await res2.json();
+    assert.ok(!body2.account.some((a:any) => a.id === mine));
+
+});
+test('a balance can read by its owner and by a reviwer but not by another customer' , async()=>{
+    const mine = await ownAccount(customer.userId , 't22-mine-' + RUN, 7000);
+    const other = await userWithToken('t22-other' , 'customer');
+    
+    const asOwner = await fetch(BASE_URL+ '/accounts/' + mine + '/balance' , {headers : {Authorization: 'Bearer ' + customer.token}});
+    assert.equal(asOwner.status , 200);
+    assert.equal((await asOwner.json()).balanceMinor , 7000);
+
+    const asReviewer = await fetch(BASE_URL + '/accounts/' + mine + '/balance' , {headers: {Authorization: 'Bearer ' + reviewer.token}});
+    assert.equal(asReviewer.status,200);
+
+    const asOther = await fetch(BASE_URL + '/accounts/' + mine + '/balance' , {headers: {Authorization: 'Bearer ' + other.token}});
+    assert.equal(asOther.status , 403);
+});
+test('the home page is served' , async()=>{
+    const res = await fetch(BASE_URL + '/');
+    assert.equal(res.status , 200);
+    assert.ok((await res.text()).includes('fintech-core'));
+});
