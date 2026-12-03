@@ -17,7 +17,7 @@ async function ensureUser(email : string , role : string){
 }
 async function ensureAccount(userId : number , name : string){
     const found = await pool.query(
-        'SELECT id FROM account WHERE user_id = $1 AND owner_name = $2',
+        'SELECT id FROM accounts WHERE user_id = $1 AND owner_name = $2',
         [userId , name],
     );
     if(found.rows.length > 0){
@@ -40,8 +40,8 @@ export async function ensureDemoData(){
         `WITH t AS (
         INSERT INTO transfers (idempotency_key) VALUES ('demo-fund')
         ON CONFLICT (idempotency_key) DO NOTHING RETURNING id)
-        INSERT INTO journal_entries(transfers_id , account_id , direction , amount_minor)
-        SELECT t.id , (SELECT id FROM accounts WHERE owner_name = 'Treasury) , 'DEBIT' , 1000000 FROM t
+        INSERT INTO journal_entries(transfer_id , account_id , direction , amount_minor)
+        SELECT t.id , (SELECT id FROM accounts WHERE owner_name = 'Treasury') , 'DEBIT' , 1000000 FROM t
         UNION ALL 
         SELECT t.id , $1::int , 'CREDIT' , 1000000 FROM t`,
         [current],

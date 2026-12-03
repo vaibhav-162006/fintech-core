@@ -299,3 +299,12 @@
 - Changes pushed to GitHub.
 
 Day 35 completed.
+
+## Day 35 - First frontend screen and demo seed
+- A JWT is stateless: the server stores nothing. The browser keeps the token in sessionStorage and sends it as a Bearer header. HttpOnly cookies protect better against theft but need CSRF protection.
+- XSS: if untrusted text is inserted as HTML, someone else's script can read a stored token. textContent, never innerHTML, for anything that came from the server.
+- Serving the page from the same Express app is same-origin, so no CORS setup is needed.
+- Money stays integer paise everywhere; the page divides by 100 only to display.
+- Demo seed: DEMO_SEED=1 creates a demo customer, reviewer and funded account on startup, repeatably, so a fresh clone is usable.
+- The Dockerfile only copies what it is told to: public/ needed its own COPY line (same trap as the missing config/db).
+- GET /accounts/:id/balance is now protected: owners and reviewers only.

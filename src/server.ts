@@ -7,7 +7,7 @@ async function start(){
         await ensureDemoData();
     }
     app.listen(port , ()=> {
-        console.log('API running on http://localhost' + port);
+        console.log('API running on http://localhost:' + port);
     });
 }
 start().catch((error) => {

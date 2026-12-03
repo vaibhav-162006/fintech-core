@@ -590,14 +590,14 @@ test('/me/accounts needs a token and lists only the caller\'s accounts' , async(
     assert.equal(res.status , 200);
 
     const body = await res.json();
-    const found = body.account.find((a: any) => a.id === mine);
+    const found = body.accounts.find((a: any) => a.id === mine);
     assert.ok(found , 'own account should be listed');
     assert.equal(found.balanceMinor, 5000);
 
     const other = await userWithToken('t21-other-' , 'customer');
     const res2 = await fetch(BASE_URL + '/me/accounts' , { headers : {Authorization: 'Bearer ' + other.token}});
     const body2 = await res2.json();
-    assert.ok(!body2.account.some((a:any) => a.id === mine));
+    assert.ok(!body2.accounts.some((a:any) => a.id === mine));
 
 });
 test('a balance can read by its owner and by a reviwer but not by another customer' , async()=>{
@@ -617,5 +617,5 @@ test('a balance can read by its owner and by a reviwer but not by another custom
 test('the home page is served' , async()=>{
     const res = await fetch(BASE_URL + '/');
     assert.equal(res.status , 200);
-    assert.ok((await res.text()).includes('fintech-core'));
+    assert.ok((await res.text()).includes('Fintech-Core'));
 });
