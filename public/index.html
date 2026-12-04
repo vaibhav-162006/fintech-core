@@ -12,17 +12,20 @@
                 padding : 0.1 rem;
                 color:#222;
             }
-            input, button{
+            input, button, select{
                 font-size: 1rem;
                 padding:0.5rem;
                 margin:0.25rem 0;
             }
-            input{
+            input, select{
                 width:100%;
                 box-sizing:border-box;
             }
             .error{
                 color:#b00020;
+            }
+            .success{
+                color:#007000;
             }
             .card{
                 border:1px solid #ddd;
@@ -34,15 +37,120 @@
                 font-size: 1rem;
                 font-weight:600;
             }
-            .muted:{
+            .muted{
                 color:#666;
                 font-size: 0.9rem;
+            }
+            .tabs{
+                display:flex;
+                gap:0.5rem;
+                margin:1rem 0;
+                border-bottom:1px solid #ddd;
+                padding-bottom:0.5rem;
+            }
+            .tab{
+                padding:0.5rem 1rem;
+                background:none;
+                border:none;
+                cursor:pointer;
+                font-size:1rem;
+                color:#666;
+                border-bottom:2px solid transparent;
+                margin-bottom:-1px;
+            }
+            .tab.active{
+                color:#222;
+                font-weight:600;
+                border-bottom-color:#222;
+            }
+            .tab-panel{
+                display:none;
+            }
+            .tab-panel.active{
+                display:block;
+            }
+            .ledger-row{
+                display:grid;
+                grid-template-columns: 1fr auto auto;
+                gap:0.5rem;
+                padding:0.5rem;
+                border-bottom:1px solid #eee;
+                font-size:0.9rem;
+            }
+            .ledger-row.header{
+                font-weight:600;
+                color:#666;
+                border-bottom:2px solid #ddd;
+            }
+            .ledger-row.debit .direction{
+                color:#b00020;
+            }
+            .ledger-row.credit .direction{
+                color:#007000;
+            }
+            .ledger-transfer{
+                border:1px solid #ddd;
+                border-radius:8px;
+                margin:0.75rem 0;
+                overflow:hidden;
+            }
+            .ledger-transfer-header{
+                background:#fafafa;
+                padding:0.5rem;
+                font-weight:600;
+                font-size:0.9rem;
+                border-bottom:1px solid #ddd;
+            }
+            .send-form .field{
+                margin-bottom:0.75rem;
+            }
+            .send-form label{
+                display:block;
+                margin-bottom:0.25rem;
+                font-weight:500;
+            }
+            .btn-primary{
+                background:#222;
+                color:white;
+                border:none;
+                border-radius:4px;
+                padding:0.75rem 1.5rem;
+                cursor:pointer;
+                font-weight:600;
+            }
+            .btn-primary:disabled{
+                opacity:0.6;
+                cursor:not-allowed;
+            }
+            .message{
+                padding:0.75rem;
+                border-radius:4px;
+                margin:0.75rem 0;
+            }
+            .message.success{
+                background:#e8f5e9;
+                color:#007000;
+                border:1px solid #c8e6c9;
+            }
+            .message.pending{
+                background:#fff3e0;
+                color:#e65100;
+                border:1px solid #ffe0b2;
+            }
+            .message.error{
+                background:#fdeaea;
+                color:#b00020;
+                border:1px solid #f8c8c8;
+            }
+            .balance-display{
+                font-size:1.5rem;
+                font-weight:700;
             }
         </style>
     </head>
     <body>
         <h1>Fintech-Core</h1>
-        
+
         <section id = "login">
             <h2>Login</h2>
             <p class = "muted">Demo customer: demo-customer@example.com / demo-password-1</p>
@@ -53,7 +161,43 @@
         </section>
          <section id ="app" hidden>
             <h2>Your Account</h2>
-            <div id="accounts"></div>
+
+            <div class="tabs">
+                <button class="tab active" data-tab="accounts">Accounts</button>
+                <button class="tab" data-tab="send">Send Money</button>
+                <button class="tab" data-tab="ledger">Ledger</button>
+            </div>
+
+            <div id="panel-accounts" class="tab-panel active">
+                <div id="accounts"></div>
+            </div>
+
+            <div id="panel-send" class="tab-panel">
+                <form id="sendForm" class="send-form">
+                    <div class="field">
+                        <label for="fromAccount">From Account</label>
+                        <select id="fromAccount" required></select>
+                    </div>
+                    <div class="field">
+                        <label for="toAccount">Recipient Account Number</label>
+                        <input id="toAccount" type="number" placeholder="e.g. 2" min="1" required/>
+                    </div>
+                    <div class="field">
+                        <label for="amount">Amount (₹)</label>
+                        <input id="amount" type="number" step="0.01" min="0.01" placeholder="e.g. 500" required/>
+                    </div>
+                    <button type="submit" class="btn-primary" id="sendButton">Send</button>
+                    <p id="sendError" class="error"></p>
+                    <div id="sendMessage"></div>
+                </form>
+            </div>
+
+            <div id="panel-ledger" class="tab-panel">
+                <button id="refreshLedger" class="btn-primary" style="margin-bottom:1rem;">Refresh Ledger</button>
+                <div id="ledger"></div>
+                <p id="ledgerError" class="error"></p>
+            </div>
+
             <button id="logoutButton">Log out</button>
            <p id="appError" class = "error"></p>
          </section>
@@ -61,8 +205,7 @@
             const TOKEN_KEY = 'token';
 
             function money (paise){
-                return "\u2089" + (paise/100).toFixed(2);
-
+                return "₹" + (paise/100).toFixed(2);
             }
             async function api(path , options){
                 const opts = options || {};
@@ -80,6 +223,10 @@
                 document.getElementById('login').hidden = (which !== 'login');
                 document.getElementById('app').hidden = (which !== 'app');
             }
+            function showTab(tabName){
+                document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+            }
             async function login(){
                 const error = document.getElementById('loginError');
                 error.textContent = '';
@@ -89,7 +236,6 @@
                         body: JSON.stringify({
                             email: document.getElementById('email').value,
                             password: document.getElementById('password').value,
-
                         }),
                     });
                     if(res.status === 200){
@@ -102,7 +248,6 @@
                     }else{
                         error.textContent ='Something went wrong on our side Please try again.'
                     }
-
                 } catch (e){
                     error.textContent = 'Cannot reach the server'
                 }
@@ -119,11 +264,13 @@
                         return;
                     }
                     if(res.status !== 200){
-                        error.textContent = 'Could not oad your accounts';
+                        error.textContent = 'Could not load your accounts';
                         return;
                     }
                     const box = document.getElementById('accounts');
                     box.replaceChildren();
+                    const sendSelect = document.getElementById('fromAccount');
+                    sendSelect.innerHTML = '<option value="">Select account</option>';
                     if(res.body.accounts.length === 0){
                         const none = document.createElement('p');
                         none.textContent = 'This user has no accounts.';
@@ -146,19 +293,174 @@
 
                         card.append(name, amount ,id);
                         box.appendChild(card);
+
+                        const opt = document.createElement('option');
+                        opt.value = account.id;
+                        opt.textContent = account.name + ' (' + money(account.balanceMinor) + ')';
+                        sendSelect.appendChild(opt);
                     }
                     show('app');
-
                 } catch(e){
                     error.textContent = 'Cannot reach the server'
                 }
+            }
+            async function loadLedger(){
+                const error = document.getElementById('ledgerError');
+                const container = document.getElementById('ledger');
+                error.textContent = '';
+                container.innerHTML = '<p class="muted">Loading...</p>';
+                try{
+                    const res = await api('/me/ledger');
+                    if(res.status === 401){
+                        sessionStorage.removeItem(TOKEN_KEY);
+                        show('login');
+                        document.getElementById('loginError').textContent = "Your session is Ended . Please log in again.";
+                        return;
+                    }
+                    if(res.status !== 200){
+                        error.textContent = 'Could not load ledger';
+                        return;
+                    }
+                    renderLedger(res.body.entries);
+                } catch(e){
+                    error.textContent = 'Cannot reach the server';
+                }
+            }
+            function renderLedger(entries){
+                const container = document.getElementById('ledger');
+                if(!entries || entries.length === 0){
+                    container.innerHTML = '<p class="muted">No transfers yet.</p>';
+                    return;
+                }
+                // Group by transfer_id
+                const byTransfer = {};
+                for(const e of entries){
+                    if(!byTransfer[e.transferId]){
+                        byTransfer[e.transferId] = [];
+                    }
+                    byTransfer[e.transferId].push(e);
+                }
+                const transferIds = Object.keys(byTransfer).sort((a,b) => {
+                    // Sort by latest entry date desc
+                    const dateA = new Date(byTransfer[a][0].createdAt).getTime();
+                    const dateB = new Date(byTransfer[b][0].createdAt).getTime();
+                    return dateB - dateA;
+                });
+                let html = '';
+                for(const tid of transferIds){
+                    const rows = byTransfer[tid];
+                    const firstRow = rows[0];
+                    const idempotencyKey = firstRow.idempotencyKey;
+                    const date = new Date(firstRow.createdAt).toLocaleString();
+                    html += `<div class="ledger-transfer">`;
+                    html += `<div class="ledger-transfer-header">Transfer ${idempotencyKey} • ${date}</div>`;
+                    for(const row of rows){
+                        const isDebit = row.direction === 'DEBIT';
+                        const sign = isDebit ? '−' : '+';
+                        const cls = isDebit ? 'debit' : 'credit';
+                        const counterparty = row.side === 'self' ? 'you' : 'account ' + row.accountId;
+                        html += `<div class="ledger-row ${cls}">`;
+                        html += `<span>${row.accountOwner} (acct ${row.accountId})</span>`;
+                        html += `<span class="direction">${sign}${money(row.amountMinor)}</span>`;
+                        html += `<span class="muted">${counterparty}</span>`;
+                        html += `</div>`;
+                    }
+                    html += `</div>`;
+                }
+                container.innerHTML = html;
             }
             function logout(){
                 sessionStorage.removeItem(TOKEN_KEY);
                 show('login');
             }
+            function generateIdempotencyKey(){
+                return 'idem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+            }
+            async function handleSend(e){
+                e.preventDefault();
+                const errorEl = document.getElementById('sendError');
+                const msgEl = document.getElementById('sendMessage');
+                const btn = document.getElementById('sendButton');
+                errorEl.textContent = '';
+                msgEl.innerHTML = '';
+                btn.disabled = true;
+
+                const fromAccountId = Number(document.getElementById('fromAccount').value);
+                const toAccountId = Number(document.getElementById('toAccount').value);
+                const amountRupees = Number(document.getElementById('amount').value);
+                const amountMinor = Math.round(amountRupees * 100);
+
+                if(!fromAccountId || !toAccountId || amountMinor <= 0){
+                    errorEl.textContent = 'Please fill all fields correctly';
+                    btn.disabled = false;
+                    return;
+                }
+                if(fromAccountId === toAccountId){
+                    errorEl.textContent = 'Cannot send to the same account';
+                    btn.disabled = false;
+                    return;
+                }
+
+                const idempotencyKey = generateIdempotencyKey();
+
+                try{
+                    const res = await api('/transfers', {
+                        method: 'POST',
+                        headers: {'Idempotency-Key': idempotencyKey},
+                        body: JSON.stringify({fromAccountId, toAccountId, amount_minor: amountMinor}),
+                    });
+
+                    if(res.status === 201 || res.status === 200){
+                        // Success - reload accounts to show new balance
+                        const replayed = res.body?.replayed;
+                        const msg = document.createElement('div');
+                        msg.className = 'message success';
+                        msg.textContent = (replayed ? 'Payment already processed (duplicate).' : 'Payment sent successfully.') + ' ' + money(amountMinor) + ' transferred.';
+                        msgEl.appendChild(msg);
+                        document.getElementById('sendForm').reset();
+                        await loadAccounts();
+                    }else if(res.status === 202){
+                        // Pending review
+                        const msg = document.createElement('div');
+                        msg.className = 'message pending';
+                        msg.textContent = 'Payment is being reviewed. You will be notified once it is approved or declined.';
+                        msgEl.appendChild(msg);
+                    }else if(res.status === 422){
+                        // Insufficient funds
+                        const msg = document.createElement('div');
+                        msg.className = 'message error';
+                        msg.textContent = 'Insufficient funds in the selected account.';
+                        msgEl.appendChild(msg);
+                    }else if(res.status === 403){
+                        // Declined by risk guard - don't reveal why
+                        const msg = document.createElement('div');
+                        msg.className = 'message error';
+                        msg.textContent = 'Payment could not be completed. Please try a different amount or contact support.';
+                        msgEl.appendChild(msg);
+                    }else if(res.status === 400){
+                        errorEl.textContent = res.body?.error || 'Invalid request';
+                    }else if(res.status === 404){
+                        errorEl.textContent = 'Account not found';
+                    }else if(res.status === 401){
+                        sessionStorage.removeItem(TOKEN_KEY);
+                        show('login');
+                        document.getElementById('loginError').textContent = "Your session is Ended . Please log in again.";
+                    }else{
+                        errorEl.textContent = 'Something went wrong. Please try again.';
+                    }
+                }catch(e){
+                    errorEl.textContent = 'Cannot reach the server';
+                }finally{
+                    btn.disabled = false;
+                }
+            }
+
             document.getElementById('loginButton').addEventListener('click' , login);
             document.getElementById('logoutButton').addEventListener('click' , logout);
+            document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
+            document.getElementById('sendForm').addEventListener('submit', handleSend);
+            document.getElementById('refreshLedger').addEventListener('click', loadLedger);
+
             if(sessionStorage.getItem(TOKEN_KEY)){
                 loadAccounts();
             } else{
@@ -166,4 +468,4 @@
             }
          </script>
     </body>
-    </html> 
+    </html>
