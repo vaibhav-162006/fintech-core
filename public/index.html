@@ -328,9 +328,55 @@
             }
             function renderLedger(entries){
                 const container = document.getElementById('ledger');
+                container.replaceChildren();
                 if(!entries || entries.length === 0){
-                    container.innerHTML = '<p class="muted">No transfers yet.</p>';
+                    const none = document.createElement('p');
+                    none.className = 'muted';
+                    none.textContent = 'No transfers yet.'
+                    container.appendChild(none);
                     return;
+                  
+                }
+                const groups = new Map();
+                for(const e of entries){
+                    if(!groups.has(e.transferId)){
+                        groups.set(e.transferId , []);
+                    }
+                    groups.get(e.transferId).push(e);
+                }
+                for(const rows of gorups.values()){
+                    const box = document.createElement('div');
+                    box.className = 'ledger-transfer';
+
+                    const header = document.createElement('div');
+                    header.className = 'ledger-transfer-header';
+                    header.textContent = new Date(rows[0].createdAt).toLocaleString();
+                    box.appendChild(header);
+
+                    let net = 0;
+                    for(const row of rows){
+                        const isDebit = row.direction === 'DEBIT';
+                        net+=isDebit? -row.amountMinor : row.amountMinor;
+
+                        const line = document.createElement('div');
+                        line.className = 'ledger-row' + (isDebit ? 'debit' : 'credit');
+
+                        const who = document.createElement('span');
+                        who.textContent = (row.mine ? 'Your Account' : "Account") + row.accountId;
+
+                        const amount = document.createElement('span');
+                        amount.className = 'direction';
+                        amount.textContent = (isDebit? '\u22212' : '+') + money(row.amountMinor);
+                        line.append(who , amount);
+                        box.appendChild(line);
+
+                    }
+                    const total = document.createElement('div');
+                    total.className = 'muted';
+                    total.textContent = 'Net of the transfers' + money(net);
+                    box.appendChild(total);
+
+                    container.appendChild(box);
                 }
                 // Group by transfer_id
                 const byTransfer = {};
