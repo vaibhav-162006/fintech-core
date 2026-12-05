@@ -374,39 +374,38 @@ app.get('/accounts/:id/balance' , requireAuth , async(req ,res) => {
 
 app.get('/me/ledger', requireAuth, async(req, res) => {
     const caller = (req as any).caller as {userId: number};
-    const accountsResult = await pool.query(
+    
+    const mine = await pool.query(
         'SELECT id FROM accounts WHERE user_id = $1',
         [caller.userId]
     );
-    const accountIds = accountsResult.rows.map(r => Number(r.id));
+    const accountIds = mine.rows.map((r) => Number(r.id));
     if(accountIds.length === 0){
         res.json({ entries: [] });
         return;
     }
-    const entriesResult = await pool.query(
-        `SELECT je.id, je.transfer_id, je.account_id, je.direction, je.amount_minor, je.created_at,
-                t.idempotency_key,
-                a.owner_name as account_owner,
-                CASE WHEN je.account_id = ANY($1::int[]) THEN 'self' ELSE 'counterparty' END as side
-         FROM journal_entries je
-         JOIN transfers t ON t.id = je.transfer_id
-         JOIN accounts a ON a.id = je.account_id
-         WHERE je.account_id = ANY($1::int[])
-         ORDER BY je.created_at DESC, je.id DESC`,
-        [accountIds]
+    const result = await pool.query(`SELECT je.id , je.transfer_id , je.account_id, je.direction, je.created_at, je.amount_minor,
+        (je.account_id = ANY($1::int[]))AS mine
+        FROM journal_entries je
+        WHERE je.transfer_id IN(
+        SELECT DISTINCT transfer_id FROM journal_entries
+        WHERE account_id = ANY($1::int[])
+        ORDER BY transfer_id LIMIT 200)
+        ORDER BY je.created_at DESC, je.id DESC`,
+        [accountIds],
     );
-    const entries = entriesResult.rows.map(row => ({
-        id: Number(row.id),
-        transferId: row.transfer_id,
-        idempotencyKey: row.idempotency_key,
-        accountId: Number(row.account_id),
-        accountOwner: row.account_owner,
-        direction: row.direction,
-        amountMinor: Number(row.amount_minor),
-        createdAt: row.created_at,
-        side: row.side,
-    }));
-    res.json({ entries });
+    res.json({
+        entries: result.rows.map((r) => ({
+            id: Number(r.id),
+            transferId : r.transfer_id,
+            accountId : Number(r.account_id),
+            direction : r.direction,
+            amountMinor : Number(r.amount_minor),
+            createdAt : r.created_at,
+            mine: r.mine,
+        })),
+    });
+    
 });
 
 export default app;
