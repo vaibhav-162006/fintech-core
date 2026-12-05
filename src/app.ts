@@ -25,6 +25,12 @@ app.post('/transfers' ,requireAuth , requireRole('customer'),  async(req,res) =>
         })
         return;
     }
+    if(!/^[A-Za-z0-9_-]{1,100}$/.test(key)){
+        res.status(400).json({
+            error: 'Idempotency_Key must be 1 to 100 letters, digit , - or _'
+        });
+        return;
+        }
     if(!Number.isInteger(fromAccountId) || !Number.isInteger(toAccountId)){
         res.status(400).json({
             error : 'fromAccountId and toAccountId must be a whole number'
