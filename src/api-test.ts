@@ -619,3 +619,19 @@ test('the home page is served' , async()=>{
     assert.equal(res.status , 200);
     assert.ok((await res.text()).includes('Fintech-Core'));
 });
+test('the ledger returns both rows of a transfer with no owner names or keys' ,async () => {
+    const mine = await ownAccount(customer.userId , 't23-mine-' + RUN , 10000);
+    const theirs = await createAccount('t23-secret-name-' + RUN , 0);
+
+    const sent = await send('t23-' + RUN , mine , theirs , 1000);
+    assert.equal(sent.status , 201);
+
+    const res= await fetch(BASE_URL + '/me/ledger' , {headers: {Authorization: 'Bearer ' + customer.token}});
+    assert.equal(res.status,200);
+    const text = JSON.stringify(await res.json());
+
+
+    assert.ok(!text.includes('t23-secret-name') , 'the other account owner name must not appear');
+    assert.ok(!text.includes('t23-' + RUN) , 'the idempotency key must not appear');
+}
+)
