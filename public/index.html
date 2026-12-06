@@ -344,7 +344,7 @@
                     }
                     groups.get(e.transferId).push(e);
                 }
-                for(const rows of gorups.values()){
+                for(const rows of groups.values()){
                     const box = document.createElement('div');
                     box.className = 'ledger-transfer';
 
@@ -359,61 +359,27 @@
                         net+=isDebit? -row.amountMinor : row.amountMinor;
 
                         const line = document.createElement('div');
-                        line.className = 'ledger-row' + (isDebit ? 'debit' : 'credit');
+                        line.className = 'ledger-row ' + (isDebit ? 'debit' : 'credit');
 
                         const who = document.createElement('span');
-                        who.textContent = (row.mine ? 'Your Account' : "Account") + row.accountId;
+                        who.textContent = (row.mine ? 'Your account ' : 'Account ') + row.accountId;
 
                         const amount = document.createElement('span');
                         amount.className = 'direction';
-                        amount.textContent = (isDebit? '\u22212' : '+') + money(row.amountMinor);
+                        amount.textContent = (isDebit? '\u2212' : '+') + money(row.amountMinor);
                         line.append(who , amount);
                         box.appendChild(line);
 
                     }
                     const total = document.createElement('div');
                     total.className = 'muted';
-                    total.textContent = 'Net of the transfers' + money(net);
+                    total.textContent = 'Net of this transfer: ' + money(net);
                     box.appendChild(total);
 
                     container.appendChild(box);
                 }
-                // Group by transfer_id
-                const byTransfer = {};
-                for(const e of entries){
-                    if(!byTransfer[e.transferId]){
-                        byTransfer[e.transferId] = [];
-                    }
-                    byTransfer[e.transferId].push(e);
-                }
-                const transferIds = Object.keys(byTransfer).sort((a,b) => {
-                    // Sort by latest entry date desc
-                    const dateA = new Date(byTransfer[a][0].createdAt).getTime();
-                    const dateB = new Date(byTransfer[b][0].createdAt).getTime();
-                    return dateB - dateA;
-                });
-                let html = '';
-                for(const tid of transferIds){
-                    const rows = byTransfer[tid];
-                    const firstRow = rows[0];
-                    const idempotencyKey = firstRow.idempotencyKey;
-                    const date = new Date(firstRow.createdAt).toLocaleString();
-                    html += `<div class="ledger-transfer">`;
-                    html += `<div class="ledger-transfer-header">Transfer ${idempotencyKey} • ${date}</div>`;
-                    for(const row of rows){
-                        const isDebit = row.direction === 'DEBIT';
-                        const sign = isDebit ? '−' : '+';
-                        const cls = isDebit ? 'debit' : 'credit';
-                        const counterparty = row.side === 'self' ? 'you' : 'account ' + row.accountId;
-                        html += `<div class="ledger-row ${cls}">`;
-                        html += `<span>${row.accountOwner} (acct ${row.accountId})</span>`;
-                        html += `<span class="direction">${sign}${money(row.amountMinor)}</span>`;
-                        html += `<span class="muted">${counterparty}</span>`;
-                        html += `</div>`;
-                    }
-                    html += `</div>`;
-                }
-                container.innerHTML = html;
+                
+                
             }
             function logout(){
                 sessionStorage.removeItem(TOKEN_KEY);
