@@ -429,16 +429,15 @@
                         errorE1.textContent = 'Something went wrong. Please try again.';
                         return;
                     }
-                    currentKey = crypto.randomUUID();
-
-                    if(res.status === 201 || res.status === 200){
+                      if(res.status === 201 || res.status === 200){
+                          currentKey = crypto.randomUUID();
                         showMessage('success' , (res.body?.replayed ? 'Payment already processed. ': 'Payment Sent. ') + money(amountMinor) + 'transfered.');
-                        document.getElementById('sendFrom').reset();
+                        document.getElementById('sendForm').reset();
                         await loadAccounts();
 
                     } else if (res.status === 202){
                         showMessage('pending' , 'Payment is being reviewed. Please check back later.');
-                        document.getElementById('sentForm').reset();
+                        document.getElementById('sendForm').reset();
 
                     } else if (res.status === 422){
                         showMessage('error' , 'Insuffecient funds in the selected account.');
