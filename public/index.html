@@ -385,88 +385,92 @@
                 sessionStorage.removeItem(TOKEN_KEY);
                 show('login');
             }
-            function generateIdempotencyKey(){
-                return 'idem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+            let currentKey = crypto.randomUUID();
+
+            function showMessage(kind, text){
+                const box = document.getElementById('sendMessage');
+                box.replaceChildren();
+                const msg = document.createElement('div');
+                msg.className = 'message ' + kind;
+                msg.textContent = text;
+                box.appendChild(msg);
+
             }
-            async function handleSend(e){
+            async function handleSeed(e){
                 e.preventDefault();
-                const errorEl = document.getElementById('sendError');
-                const msgEl = document.getElementById('sendMessage');
+                const errorE1 = document.getElementById('sendError');
                 const btn = document.getElementById('sendButton');
-                errorEl.textContent = '';
-                msgEl.innerHTML = '';
+                errorE1.textContent = '';
+                document.getElementById('sendMessage').replaceChildren();
                 btn.disabled = true;
 
                 const fromAccountId = Number(document.getElementById('fromAccount').value);
                 const toAccountId = Number(document.getElementById('toAccount').value);
-                const amountRupees = Number(document.getElementById('amount').value);
-                const amountMinor = Math.round(amountRupees * 100);
+                const amountMinor = Math.round(Number(document.getElementById('amount').value) * 100);
 
-                if(!fromAccountId || !toAccountId || amountMinor <= 0){
-                    errorEl.textContent = 'Please fill all fields correctly';
+                if(!fromAccountId || !toAccountId || !Number.isInteger(amountMinor) || amountMinor <= 0){
+                    errorE1.textContent = 'Please fill all fields correctly';
                     btn.disabled = false;
                     return;
                 }
                 if(fromAccountId === toAccountId){
-                    errorEl.textContent = 'Cannot send to the same account';
+                    errorE1.textContent = 'Cannot send the same account';
                     btn.disabled = false;
                     return;
                 }
-
-                const idempotencyKey = generateIdempotencyKey();
-
                 try{
-                    const res = await api('/transfers', {
+                    const res = await api('/transfers' , {
                         method: 'POST',
-                        headers: {'Idempotency-Key': idempotencyKey},
-                        body: JSON.stringify({fromAccountId, toAccountId, amount_minor: amountMinor}),
+                        headers: { 'Idempotency-Key' : currentKey},
+                        body: JSON.stringify({ fromAccountId , toAccountId , amount_minor: amountMinor}),
+
                     });
+                    if(res.status >= 500){
+                        errorE1.textContent = 'Something went wrong. Please try again.';
+                        return;
+                    }
+                    currentKey = crypto.randomUUID();
 
                     if(res.status === 201 || res.status === 200){
-                        // Success - reload accounts to show new balance
-                        const replayed = res.body?.replayed;
-                        const msg = document.createElement('div');
-                        msg.className = 'message success';
-                        msg.textContent = (replayed ? 'Payment already processed (duplicate).' : 'Payment sent successfully.') + ' ' + money(amountMinor) + ' transferred.';
-                        msgEl.appendChild(msg);
-                        document.getElementById('sendForm').reset();
+                        showMessage('success' , (res.body?.replayed ? 'Payment already processed. ': 'Payment Sent. ') + money(amountMinor) + 'transfered.');
+                        document.getElementById('sendFrom').reset();
                         await loadAccounts();
-                    }else if(res.status === 202){
-                        // Pending review
-                        const msg = document.createElement('div');
-                        msg.className = 'message pending';
-                        msg.textContent = 'Payment is being reviewed. You will be notified once it is approved or declined.';
-                        msgEl.appendChild(msg);
-                    }else if(res.status === 422){
-                        // Insufficient funds
-                        const msg = document.createElement('div');
-                        msg.className = 'message error';
-                        msg.textContent = 'Insufficient funds in the selected account.';
-                        msgEl.appendChild(msg);
-                    }else if(res.status === 403){
-                        // Declined by risk guard - don't reveal why
-                        const msg = document.createElement('div');
-                        msg.className = 'message error';
-                        msg.textContent = 'Payment could not be completed. Please try a different amount or contact support.';
-                        msgEl.appendChild(msg);
-                    }else if(res.status === 400){
-                        errorEl.textContent = res.body?.error || 'Invalid request';
-                    }else if(res.status === 404){
-                        errorEl.textContent = 'Account not found';
-                    }else if(res.status === 401){
-                        sessionStorage.removeItem(TOKEN_KEY);
+
+                    } else if (res.status === 202){
+                        showMessage('pending' , 'Payment is being reviewed. Please check back later.');
+                        document.getElementById('sentForm').reset();
+
+                    } else if (res.status === 422){
+                        showMessage('error' , 'Insuffecient funds in the selected account.');
+
+                    } else if(res.status === 403){
+                        if(res.body?.error === 'NOT_YOUR_ACCOUNT'){
+                            showMessage('error' , 'the account does not belong to you');
+                        } else {
+                            showMessage('error' , 'Payment could not be completed. Please contact support.');
+
+                        }
+                        
+                    } else if(res.status === 400){
+                        errorE1.textContent = res.body?.error || 'Invalid request';
+                    } else if (res.status === 404){
+                        errorE1.textContent = 'Account not found';
+
+                    } else if(res.status === 401){
+                        sessionStorage.removeItem (TOKEN_KEY);
                         show('login');
-                        document.getElementById('loginError').textContent = "Your session is Ended . Please log in again.";
-                    }else{
-                        errorEl.textContent = 'Something went wrong. Please try again.';
+                        document.getElementById('loginError').textContent = 'Your session has ended. Please log in again.';
+                    } else{
+                        errorE1.textContent = 'Something went Wrong . please try again ';
+
                     }
-                }catch(e){
-                    errorEl.textContent = 'Cannot reach the server';
-                }finally{
+                    
+                } catch(error){
+                    errorE1.textContent = 'Cannot reach server. your payment may or may not have gone through. Press send Again to retry safely.';
+                } finally {
                     btn.disabled = false;
                 }
             }
-
             document.getElementById('loginButton').addEventListener('click' , login);
             document.getElementById('logoutButton').addEventListener('click' , logout);
             document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
