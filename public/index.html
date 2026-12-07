@@ -433,7 +433,13 @@
                           currentKey = crypto.randomUUID();
                         showMessage('success' , (res.body?.replayed ? 'Payment already processed. ': 'Payment Sent. ') + money(amountMinor) + 'transfered.');
                         document.getElementById('sendForm').reset();
-                        await loadAccounts();
+                        try{
+                            await loadAccounts();
+                        } catch(refreshError){
+                            showMessage('pending', 'Payment succesfull, but balance could not be refreshed. Please refresh your accounts.');
+                            
+                        }
+                        
 
                     } else if (res.status === 202){
                         showMessage('pending' , 'Payment is being reviewed. Please check back later.');
