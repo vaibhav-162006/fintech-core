@@ -193,6 +193,7 @@ async function cleanupTestRun(){
 after(async() => {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(() => resolve(null)));
+    await cleanupTestRun();
     await pool.end();
     
 });
