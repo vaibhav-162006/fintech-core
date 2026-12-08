@@ -407,5 +407,17 @@ app.get('/me/ledger', requireAuth, async(req, res) => {
     });
     
 });
+app.use((error: any , req : any , res : any , next: any) => {
+    if(error && error.type === 'entry.parse.failed'){
+        res.status(400).json({
+            error : 'request body is not valid JSON'
+        });
+        return;
+    }
+    console.error(error);
+    res.status(500).json({
+        error : 'internal error'
+    });
+});
 
 export default app;
