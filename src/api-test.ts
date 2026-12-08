@@ -91,6 +91,105 @@ async function send(key : string | null , from : number , to : number , amount :
     };
 
 }
+async function cleanupTestRun(){
+    const client = await pool.connect();
+
+    try{
+        await client.query('BEGIN');
+
+        await client.query(`
+            CREATE TEMP TABLE test_run_accounts ON COMMIT DROP AS 
+            SELECT id 
+            FROM accounts
+            WHERE owner_name LIKE ('%-' || $1::text) `
+        ,[RUN]);
+
+        await client.query(`
+            CREATE TEMP TABLE test_run_transfers ON COMMIT DROP AS 
+            SELECT DISTINCT t.id
+            FROM transfers t 
+            WHERE t.idempotency_key LIKE ('%' || $1::text || '%')
+            OR EXISTS(
+                    SELECT 1 
+                    FROM journal_entries je
+                    JOIN test_run_accounts a ON a.id = je.account_id
+                    WHERE je.transfers_id = t.id)`
+                , [RUN]);
+            
+                await client.query(`
+                    CREATE TEMP TABLE test_run_affected_accounts ON COMMIT DROP AS
+                    SELECT id FROM test_run_accounts
+                    UNION
+                    SELECT je.account_id
+                    FROM journal_entries je
+                    JOIN test_run_transfers t ON t.id = je.transfer_id`);
+                
+                await client.query(`
+                    DELETE FROM reviews r
+                    WHERE r.idempotency_key LIKE ('%' || $1::text || '%')
+                    OR r.from_accounts_id IN (SELECT id FROM test_run_accounts)
+                    OR r.to_accounts_id IN (SELECT id FROM test_run_accounts)
+                    OR r.decision_id IN(
+                    SELECT rd.id
+                    FROM risk_decision rd
+                    WHERE rd.idempotency_key LIKE ('%' || $1::text || '%)
+                    OR rd.from_account_id IN (SELECT id FROM test_run_accounts)
+                    OR rd.to_account_id IN (SELECT id FROM test_run_accounts)
+                    )`
+
+              , [RUN]);
+
+              await client.query(`
+                DELETE FROM journal_entries
+                WHERE account_id IN (SELECT id FROM test_run_affected_accounts)
+                OR transfer_id IN (SELECT id from test_run_transfers)`);
+
+                await client.query(`
+                    UPDATE accounts a
+                    SET balance_minor = (
+                    SELECT COALESCE(
+                    SUM(
+                        CASE    
+                                WHEN je.direction = 'CREDIT' THEN je.amount_minor
+                                ELSE -je.amount_minor
+                                END
+                                ) , 0
+                                )
+                            FROM journal_entries je
+                            WHERE je.account_id = .id
+                                )
+                            WHERE a.id IN(SELECT id FROM test_run_affected_accounts)
+                            `);
+                    await client.query(`
+                        DELECT FROM risk_decision rd
+                        WHERE(
+                        rd.idempotency_key LIKE ('%' || $1::text || '%')
+                        OR rd.from _account_id IN (SELECT id FROM test_run_accounts)
+                        )
+                        AND NOT EXISTS (
+                                        SELECT 1 FROM reviews r WHERE r.decision_id = rd.id)
+                                        ` , [RUN]);
+
+                    await client.query(`DELETE FROM transfers
+                        WHERE id IN (SELECT id FROM test_run_transfers)`);
+                    
+                    await client.query(`DELETE FROM accounts
+                        WHERE id IN (SELECT id FROM test_run_accounts
+                        `);
+                    await client.query(`
+                        DELETE FROM users
+                        WHERE email LIKE ('%-' || $1::text || '@example.com')
+                        AND NOT EXISTS(
+                        SELECT 1 FROM accounts a WHERE a.user_id = users.id) 
+                        ` , [RUN]);
+                        await client.query('COMMIT');
+    } catch(error){
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+}
 after(async() => {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(() => resolve(null)));
