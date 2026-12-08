@@ -113,7 +113,7 @@ async function cleanupTestRun(){
                     SELECT 1 
                     FROM journal_entries je
                     JOIN test_run_accounts a ON a.id = je.account_id
-                    WHERE je.transfers_id = t.id)`
+                    WHERE je.transfer_id = t.id)`
                 , [RUN]);
             
                 await client.query(`
@@ -127,12 +127,12 @@ async function cleanupTestRun(){
                 await client.query(`
                     DELETE FROM reviews r
                     WHERE r.idempotency_key LIKE ('%' || $1::text || '%')
-                    OR r.from_accounts_id IN (SELECT id FROM test_run_accounts)
-                    OR r.to_accounts_id IN (SELECT id FROM test_run_accounts)
+                    OR r.from_account_id IN (SELECT id FROM test_run_accounts)
+                    OR r.to_account_id IN (SELECT id FROM test_run_accounts)
                     OR r.decision_id IN(
                     SELECT rd.id
                     FROM risk_decision rd
-                    WHERE rd.idempotency_key LIKE ('%' || $1::text || '%)
+                    WHERE rd.idempotency_key LIKE ('%' || $1::text || '%')
                     OR rd.from_account_id IN (SELECT id FROM test_run_accounts)
                     OR rd.to_account_id IN (SELECT id FROM test_run_accounts)
                     )`
@@ -156,15 +156,17 @@ await client.query(`
                                 ) , 0
                                 )
                             FROM journal_entries je
-                            WHERE je.account_id = .id
+                            WHERE je.account_id = a.id
                                 )
                             WHERE a.id IN(SELECT id FROM test_run_affected_accounts)
                             `);
                     await client.query(`
-                        DELECT FROM risk_decision rd
+                        DELETE FROM risk_decision rd
                         WHERE(
                         rd.idempotency_key LIKE ('%' || $1::text || '%')
-                        OR rd.from _account_id IN (SELECT id FROM test_run_accounts)
+                        OR rd.from_account_id IN (SELECT id FROM test_run_accounts)
+                        OR rd.to_account_id IN (SELECT id FROM test_run_accounts)
+
                         )
                         AND NOT EXISTS (
                                         SELECT 1 FROM reviews r WHERE r.decision_id = rd.id)
@@ -174,7 +176,7 @@ await client.query(`
                         WHERE id IN (SELECT id FROM test_run_transfers)`);
                     
                     await client.query(`DELETE FROM accounts
-                        WHERE id IN (SELECT id FROM test_run_accounts
+                        WHERE id IN (SELECT id FROM test_run_accounts)
                         `);
                     await client.query(`
                         DELETE FROM users
