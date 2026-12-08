@@ -139,10 +139,11 @@ async function cleanupTestRun(){
 
               , [RUN]);
 
-              await client.query(`
-                DELETE FROM journal_entries
-                WHERE account_id IN (SELECT id FROM test_run_affected_accounts)
-                OR transfer_id IN (SELECT id from test_run_transfers)`);
+await client.query(`
+    DELETE FROM journal_entries
+    WHERE account_id IN (SELECT id FROM test_run_affected_accounts)
+    OR transfer_id IN (SELECT id from test_run_transfers)
+`);
 
                 await client.query(`
                     UPDATE accounts a
