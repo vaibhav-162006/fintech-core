@@ -59,7 +59,7 @@ if (found.rows.length !== 2) {
 }
 const caller = (req as any).caller as {userId : number; role : string};
 const ownerRow = await pool.query('SELECT user_id FROM accounts WHERE id = $1' , [fromAccountId]);
-if(ownerRow.rows.length === 0 || Number(ownerRow.rows[0].user_id !== caller.userId)){
+if(ownerRow.rows.length === 0 || Number(ownerRow.rows[0].user_id !== Number(caller.userId))){
     res.status(403).json({
         error: "NOT_YOUR_ACCOUNT"
     });
