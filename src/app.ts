@@ -4,6 +4,7 @@ import{ transfer , transferInTransiction } from "./transfer";
 import { screenTransfer } from "./screen";
 import { verifyPassword, signToken } from "./auth";
 import { requireAuth , requireRole } from "./guard";
+import { runRace } from './demo-race';
 import { error } from "node:console";
 import { stat } from "node:fs";
 import { BADFLAGS } from "node:dns";
