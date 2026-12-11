@@ -381,6 +381,12 @@
                 
                 
             }
+            <div class ="card" id="raceBox">
+                <h3>Race Demo </h3>
+                <p class = "muted">Creates two fresh accounts, puts &#8377; 300.00 in one , then fires 50 payment of &#8377;30.00 at the same account through the real transfer code. It skips the guard on purpose , so that it measures the row lock. Demo servers only </p>
+                <button id = "raceButton" type = 'button'> Send 50 payments at once </button>
+                <div id="raceResult"> </div>
+                </div>
             function logout(){
                 sessionStorage.removeItem(TOKEN_KEY);
                 show('login');
