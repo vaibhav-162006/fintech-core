@@ -387,6 +387,52 @@
                 <button id = "raceButton" type = 'button'> Send 50 payments at once </button>
                 <div id="raceResult"> </div>
                 </div>
+                function raceLine(text,kind){
+                    const line = document.createElement('div');
+                    line.className = kind ? 'message: ' + kind : '';
+                    line.textContent = text;
+                    document.getElementById('raceResult').appendChild(line);
+                }
+                async function runRace(){
+                    const button = document.getElementById('raceButton');
+                    document.getElementById('raceResult').replaceChildren();
+                    button.disabled = true;
+                    try{
+                        const rec = await api('/demo/race' ,  { method: 'POST'});
+                        if(res.status === 404){
+                            raceLine('The demo is switched off on this server.'); return;}
+                        if(res.staus === 429){
+                            raceLine('Please wait a few second between runs.'); return; }
+                            if(res.status === 401){
+                                sessionStorage.removeItem(TOKEN_KEY);
+                                show('login');
+                                document.getElementById('loginError').textContent = 'Your session has ended. Please login again.';
+                                return;
+
+                        }
+                        if(res.status !== 200){
+                            raceLine("Something went wrong on the server.", 'error');
+                            return;}
+                            const r = res.body;
+                            raceLine('Attempted: ' + r.attempted + ' payments of '+ money(r.amountEachMinor) + ' , all the same amount');
+                            raceLine("Starting balance: " + money(r.fundingMinor));
+                            raceLine("succeded: " + r.succeeded);
+                            raceLine('Refund for insuffecient funds: ' + r.refusedInsuffecientFunds);
+                            raceLine('Sender balance after(summed for ledger): ' + money(r.senderLedgerBalanceMinor));
+                            raceLine('Reciever balance after: ' + money(r.recieverLedgerBalanceMinor));
+                            raceLine('Time: ' + r.milliseconds + 'ms');
+
+                            for(const c of r.check){
+                                raceLine((c.passed ? 'PASS  ' : 'FAIL  ') + c.name , c.passed ? 'success' : 'error');
+                        }
+                        await loadAccounts();
+
+                    } catch(e){
+                        raceLine('Cannot reach server.', 'error');
+                    } finally {
+                        button.disabled = false;
+                    }
+                }
             function logout(){
                 sessionStorage.removeItem(TOKEN_KEY);
                 show('login');
