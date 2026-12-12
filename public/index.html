@@ -533,6 +533,7 @@
             document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
             document.getElementById('sendForm').addEventListener('submit', handleSend);
             document.getElementById('refreshLedger').addEventListener('click', loadLedger);
+            document.getElementById('raceButton').addEventListener('click', runRace);
 
             if(sessionStorage.getItem(TOKEN_KEY)){
                 loadAccounts();
