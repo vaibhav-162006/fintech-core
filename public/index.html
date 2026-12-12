@@ -197,10 +197,17 @@
                 <div id="ledger"></div>
                 <p id="ledgerError" class="error"></p>
             </div>
+<div class="card" id="raceBox">
+  <h3>Race demo</h3>
+  <p class="muted">Creates two fresh accounts, puts &#8377;300.00 in one, then fires 50 payments of &#8377;30.00 at the same moment through the real transfer code. It skips the risk guard on purpose, so that it measures the row lock. Demo servers only.</p>
+  <button id="raceButton" type="button">Send 50 payments at once</button>
+  <div id="raceResult"></div>
+</div>
 
             <button id="logoutButton">Log out</button>
            <p id="appError" class = "error"></p>
          </section>
+
          <script>
             const TOKEN_KEY = 'token';
 
@@ -377,16 +384,12 @@
                     box.appendChild(total);
 
                     container.appendChild(box);
+
                 }
-                
+ 
                 
             }
-            <div class ="card" id="raceBox">
-                <h3>Race Demo </h3>
-                <p class = "muted">Creates two fresh accounts, puts &#8377; 300.00 in one , then fires 50 payment of &#8377;30.00 at the same account through the real transfer code. It skips the guard on purpose , so that it measures the row lock. Demo servers only </p>
-                <button id = "raceButton" type = 'button'> Send 50 payments at once </button>
-                <div id="raceResult"> </div>
-                </div>
+
                 function raceLine(text,kind){
                     const line = document.createElement('div');
                     line.className = kind ? 'message: ' + kind : '';
