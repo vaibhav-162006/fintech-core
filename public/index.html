@@ -392,7 +392,7 @@
 
                 function raceLine(text,kind){
                     const line = document.createElement('div');
-                    line.className = kind ? 'message: ' + kind : '';
+                    line.className = kind ? 'message ' + kind : '';
                     line.textContent = text;
                     document.getElementById('raceResult').appendChild(line);
                 }
@@ -401,10 +401,10 @@
                     document.getElementById('raceResult').replaceChildren();
                     button.disabled = true;
                     try{
-                        const rec = await api('/demo/race' ,  { method: 'POST'});
+                        const res = await api('/demo/race' ,  { method: 'POST'});
                         if(res.status === 404){
                             raceLine('The demo is switched off on this server.'); return;}
-                        if(res.staus === 429){
+                        if(res.status === 429){
                             raceLine('Please wait a few second between runs.'); return; }
                             if(res.status === 401){
                                 sessionStorage.removeItem(TOKEN_KEY);
@@ -420,12 +420,12 @@
                             raceLine('Attempted: ' + r.attempted + ' payments of '+ money(r.amountEachMinor) + ' , all the same amount');
                             raceLine("Starting balance: " + money(r.fundingMinor));
                             raceLine("succeded: " + r.succeeded);
-                            raceLine('Refund for insuffecient funds: ' + r.refusedInsuffecientFunds);
+                            raceLine('Refused for insufficient funds: ' + r.refusedInsufficientFunds);
                             raceLine('Sender balance after(summed for ledger): ' + money(r.senderLedgerBalanceMinor));
-                            raceLine('Reciever balance after: ' + money(r.recieverLedgerBalanceMinor));
+                            raceLine('Reciever balance after: ' + money(r.receiverLedgerBalanceMinor));
                             raceLine('Time: ' + r.milliseconds + 'ms');
 
-                            for(const c of r.check){
+                            for(const c of r.checks){
                                 raceLine((c.passed ? 'PASS  ' : 'FAIL  ') + c.name , c.passed ? 'success' : 'error');
                         }
                         await loadAccounts();

@@ -748,12 +748,12 @@ test('the race demo: 50 simulataneous payments , exactly 10 seccedd , nothing go
         assert.equal(res.status , 200 , await res.clone().text());
         const r = await res.json();
 
-        assert.equal(r.succeded , 10);
-        assert.equal(r.refusedInsuffecientFunds,40);
+        assert.equal(r.succeeded, 10);
+        assert.equal(r.refusedInsufficientFunds,40);
         assert.equal(r.otherErrors,0);
         assert.equal(r.senderLedgerBalanceMinor, 0);
         assert.equal(r.senderStoredBalanceMinor , 0);
-        assert.equal(r.recieverLedgerBalanceMinor, 30000);
+        assert.equal(r.receiverLedgerBalanceMinor, 30000);
         assert.ok(r.checks.every((c:any) => c.passed));
 
         const again = await fetch(BASE_URL + '/demo/race' , {method: 'POST', headers: headers});

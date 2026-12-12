@@ -57,7 +57,7 @@ export async function runRace(userId: number){
     for(const r of results){
         if(r.status === 'fulfilled'){
             succeeded++;
-        } else if((r.reason as Error).message === 'INSUFFECIENT_FUNDS'){
+        } else if((r.reason as Error).message === 'INSUFFICIENT_FUNDS'){
             refused++;
         } else{
             otherErrors++;
@@ -86,16 +86,16 @@ export async function runRace(userId: number){
     return{
         attempted: ATTEMPT,
         amountEachMinor: AMOUNT,
-        fundingMirror: FUNDING,
+        fundingMinor: FUNDING,
         succeeded: succeeded,
-        refusedInsuffecientFunds: refused,
+        refusedInsufficientFunds: refused,
         otherErrors: otherErrors,
         senderLedgerBalanceMinor: senderLedger,
         senderStoredBalanceMinor: senderStored,
-        recieverLedgerBalanceMinor: recieverLedger,
+        receiverLedgerBalanceMinor: recieverLedger,
         milliseconds:ms,
         senderAccountId: senderId,
-        recieverAccountId: recieverId,
+        receiverAccountId: recieverId,
         checks : checks,
     };
 }

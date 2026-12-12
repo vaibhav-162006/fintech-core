@@ -308,3 +308,9 @@ Day 35 completed.
 - Demo seed: DEMO_SEED=1 creates a demo customer, reviewer and funded account on startup, repeatably, so a fresh clone is usable.
 - The Dockerfile only copies what it is told to: public/ needed its own COPY line (same trap as the missing config/db).
 - GET /accounts/:id/balance is now protected: owners and reviewers only.
+
+## Day 37 - The race demo
+- 50 simultaneous payments from an account that can afford 10: the server fires them through the real transfer() and reports counts and balances measured from the ledger afterwards, plus its own checks (never negative, exactly 10, conserved, stored equals ledger).
+- It bypasses the risk guard on purpose (the guard would hold the 6th payment per minute and hide the lock); the page says so.
+- A demo endpoint that creates accounts and moves money needs limits: switched off unless DEMO_SEED=1, customers only, one run per user per 10 seconds (in memory).
+- Removing FOR UPDATE makes the screen show FAIL lines, so the demo can catch the bug.

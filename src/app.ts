@@ -420,5 +420,35 @@ app.use((error: any , req : any , res : any , next: any) => {
         error : 'internal error'
     });
 });
+const lastRace = new Map<number, number>();
+
+app.post(
+  '/demo/race',
+  (req, res, next) => {
+    if (process.env.DEMO_SEED !== '1') {
+      res.status(404).json({ error: 'not found' });
+      return;
+    }
+    next();
+  },
+  requireAuth,
+  requireRole('customer'),
+  async (req, res) => {
+    const caller = (req as any).caller as { userId: number };
+    const now = Date.now();
+    if (now - (lastRace.get(caller.userId) ?? 0) < 10000) {
+      res.status(429).json({ error: 'TRY_AGAIN_LATER' });
+      return;
+    }
+    lastRace.set(caller.userId, now);
+
+    try {
+      res.json(await runRace(caller.userId));
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: 'internal error' });
+    }
+  },
+);
 
 export default app;
