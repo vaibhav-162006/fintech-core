@@ -737,3 +737,40 @@ test('the ledger returns both rows of a transfer with no owner names or keys' ,a
     assert.ok(!text.includes('t23-' + RUN) , 'the idempotency key must not appear');
 }
 )
+test('the race demo: 50 simulataneous payments , exactly 10 seccedd , nothing goes negative', async ()=> {
+    const before = process.env.DEMO_SEED;
+    process.env.DEMO_SEED = '1';
+    try{
+        const user = await userWithToken('race-user' , 'customer');
+        const headers = {Authorization:  'Bearer ' + user.token};
+
+        const res = await fetch(BASE_URL + '/demo/race', {method: 'POST', headers: headers});
+        assert.equal(res.status , 200 , await res.clone().text());
+        const r = await res.json();
+
+        assert.equal(r.succeded , 10);
+        assert.equal(r.refusedInsuffecientFunds,40);
+        assert.equal(r.otherErrors,0);
+        assert.equal(r.senderLedgerBalanceMinor, 0);
+        assert.equal(r.senderStoredBalanceMinor , 0);
+        assert.equal(r.recieverLedgerBalanceMinor, 30000);
+        assert.ok(r.checks.every((c:any) => c.passed));
+
+        const again = await fetch(BASE_URL + '/demo/race' , {method: 'POST', headers: headers});
+        assert.equal(again.status , 429);
+
+        const asReviewer = await fetch(BASE_URL + '/demo/race' , {method : 'POST', headers: {Authorization: 'Bearer ' + reviewer.token}});
+        assert.equal(asReviewer.status , 403);
+
+        delete process.env.DEMO_SEED;
+        const off = await fetch(BASE_URL + '/demo/race', {method: 'POST' , headers: headers});
+        assert.equal(off.status , 404);
+
+    } finally {
+        if(before === undefined){
+            delete process.env.DEMO_SEED;
+        } else{
+            process.env.DEMO_SEED = before;
+        }
+    }
+});
