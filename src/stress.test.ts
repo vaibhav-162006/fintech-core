@@ -1,7 +1,5 @@
-import { send } from "vite";
-import { pool } from "./db"
-
-import { transfer } from "./transfer"
+import { pool } from "./db";
+import { transfer } from "./transfer";
 
 const Funding  = 30000;
 const amount = 3000;
