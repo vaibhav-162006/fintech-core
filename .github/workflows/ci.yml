@@ -42,23 +42,26 @@ jobs:
       - name: Install deps
         run: npm ci
 
-      - name: Type-check
-        run: npx tsc --noEmit
-
       - name: Run schema migrations
         run: |
           sleep 3
           psql postgresql://postgres:test@localhost:5432/fintech_test -f db/init/001_schema.sql
           psql postgresql://postgres:test@localhost:5432/fintech_test -f db/init/002_seed.sql
 
-      - name: Unit tests (risk, generate-data)
-        run: node --import tsx --test src/risk.test.ts src/generate-data.test.ts
+      - name: Type check
+        run: npx tsc --noEmit
 
       - name: API tests
-        run: node --import tsx --test src/api.test.ts
+        run: node --test src/api.test.ts
+
+      - name: Risk unit tests
+        run: node --test src/risk.test.ts
+
+      - name: Generate-data tests
+        run: node --test src/generate-data.test.ts
 
       - name: Concurrency stress test
-        run: npx tsx src/stress.test.ts
+        run: node src/stress.test.ts
 
       - name: Full reconciliation
-        run: npx tsx src/reconcile.ts
+        run: node src/reconcile.ts
