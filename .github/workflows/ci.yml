@@ -4,55 +4,55 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: ved
-          POSTGRES_DB: fintech
-        ports:
-          - 5432:5432
+          POSTGRES_DB: fintech_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U postgres -d fintech"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
 
     env:
-      DATABASE_URL: postgres://postgres:ved@127.0.0.1:5432/fintech
-      JWT_SECRET: test-only-ci-secret-change-this-to-a-long-random-value
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/fintech_test
+      JWT_SECRET: test-secret-do-not-use-in-prod
+      DEMO_SEED: "1"
 
     steps:
-      - name: Get the code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install Node
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
+          node-version: '22'
+          cache: 'npm'
 
-      - name: Install dependencies
+      - name: Install deps
         run: npm ci
 
-      - name: Create .env for the scripts
-        run: echo "DATABASE_URL=$DATABASE_URL" > .env
-
-      - name: Create schema and seed data
-        run: |
-          psql "$DATABASE_URL" -f db/init/001_schema.sql
-          psql "$DATABASE_URL" -f db/init/002_seed.sql
+      - name: Run migrations
+        run: npm run migrate
 
       - name: API tests
         run: npm test
 
+      - name: Risk unit tests
+        run: npm run test:risk
+
       - name: Concurrency stress test
         run: npm run stress
 
-      - name: Reconciliation
+      - name: Full reconciliation
         run: npm run reconcile
