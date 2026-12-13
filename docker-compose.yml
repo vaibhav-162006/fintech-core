@@ -19,10 +19,9 @@ services:
     build: .
     ports:
       - "4001:4000"
-
     environment:
       DATABASE_URL: postgres://postgres:ved@db:5432/fintech
-        JWT_SECRET: ${JWT_SECRET:-dev-only-secret-not-for-production}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-not-for-production}
       DEMO_SEED: "1"
     depends_on:
       db:
