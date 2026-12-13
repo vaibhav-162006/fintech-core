@@ -49,13 +49,13 @@ jobs:
           psql postgresql://postgres:test@localhost:5432/fintech_test -f db/init/002_seed.sql
 
       - name: API tests
-        run: npx vitest run src/api-test.ts
+        run: npx vitest run
 
       - name: Risk unit tests
         run: npx vitest run src/risk.test.ts
 
       - name: Concurrency stress test
-        run: npx tsx src/stress-test.ts
+        run: npx tsx src/stress.test.ts
 
       - name: Full reconciliation
         run: npx tsx src/reconcile.ts
