@@ -4,3 +4,5 @@ data/
 .venv/
 .venv/
 .env.test
+.env.test
+.env.test
