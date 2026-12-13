@@ -1,8 +1,5 @@
-import { PoolClient, Query } from "pg";
-import {pool} from "./db";
-import { error } from "node:console";
-import { replace } from "react-router-dom";
-import { from } from "node:stream/iter";
+import { PoolClient } from "pg";
+import { pool } from "./db";
 
 
 export async function transferInTransiction(
