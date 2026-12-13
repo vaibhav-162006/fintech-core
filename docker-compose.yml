@@ -22,7 +22,7 @@ services:
 
     environment:
       DATABASE_URL: postgres://postgres:ved@db:5432/fintech
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+            JWT_SECRET: ${JWT_SECRET:-dev-only-secret-not-for-production}
       DEMO_SEED: "1"
     depends_on:
       db:
