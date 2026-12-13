@@ -52,16 +52,16 @@ jobs:
         run: npx tsc --noEmit
 
       - name: API tests
-        run: node --test src/api.test.ts
+        run: npx tsx --test src/api.test.ts
 
       - name: Risk unit tests
-        run: node --test src/risk.test.ts
+        run: npx tsx --test src/risk.test.ts
 
       - name: Generate-data tests
-        run: node --test src/generate-data.test.ts
+        run: npx tsx --test src/generate-data.test.ts
 
       - name: Concurrency stress test
-        run: node src/stress.test.ts
+        run: npx tsx src/stress.test.ts
 
       - name: Full reconciliation
-        run: node src/reconcile.ts
+        run: npx tsx src/reconcile.ts
