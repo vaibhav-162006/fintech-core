@@ -44,20 +44,18 @@ jobs:
 
       - name: Run schema migrations
         run: |
-          # Wait for postgres to be ready
           sleep 3
-          # Run schema SQL files in order
           psql postgresql://postgres:test@localhost:5432/fintech_test -f db/init/001_schema.sql
           psql postgresql://postgres:test@localhost:5432/fintech_test -f db/init/002_seed.sql
 
       - name: API tests
-        run: npm test
+        run: npx vitest run src/api-test.ts
 
       - name: Risk unit tests
-        run: npm run test:risk
+        run: npx vitest run src/risk.test.ts
 
       - name: Concurrency stress test
-        run: npm run stress
+        run: npx tsx src/stress-test.ts
 
       - name: Full reconciliation
-        run: npm run reconcile
+        run: npx tsx src/reconcile.ts
