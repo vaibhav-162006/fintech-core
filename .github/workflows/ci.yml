@@ -42,8 +42,13 @@ jobs:
       - name: Install deps
         run: npm ci
 
-      - name: Run migrations
-        run: npm run migrate
+      - name: Run schema migrations
+        run: |
+          # Wait for postgres to be ready
+          sleep 3
+          # Run schema SQL files in order
+          psql postgresql://postgres:test@localhost:5432/fintech_test -f db/init/001_schema.sql
+          psql postgresql://postgres:test@localhost:5432/fintech_test -f db/init/002_seed.sql
 
       - name: API tests
         run: npm test
