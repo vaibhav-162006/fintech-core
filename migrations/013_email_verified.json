@@ -1,0 +1,32 @@
+{
+  "version": "013",
+  "name": "email_verified",
+  "description": "Add email verification",
+  "steps": [
+    {
+      "id": "013_1_add_column_users_email_verified",
+      "description": "Add column email_verified to users (expand)",
+      "upSql": "ALTER TABLE \"users\" ADD COLUMN \"email_verified\" BOOLEAN DEFAULT false;",
+      "downSql": "ALTER TABLE \"users\" DROP COLUMN \"email_verified\";",
+      "phase": "expand",
+      "nonBlocking": true
+    },
+    {
+      "id": "013_2_backfill_users_email_verified",
+      "description": "Backfill email_verified on users",
+      "upSql": "-- Backfill \"users\".\"email_verified\" in batches of 10000\nDO $$\nDECLARE\n  batch_count INT := 0;\n  updated_count INT;\nBEGIN\n  LOOP\n    UPDATE \"users\"\n    SET \"email_verified\" = false\n    WHERE \"email_verified\" IS NULL\n    \n    AND ctid IN (\n      SELECT ctid FROM \"users\"\n      WHERE \"email_verified\" IS NULL\n      \n      LIMIT 10000\n    );\n\n    GET DIAGNOSTICS updated_count = ROW_COUNT;\n    batch_count := batch_count + 1;\n\n    -- Yield to other transactions every batch\n    PERFORM pg_sleep(0.01);\n\n    EXIT WHEN updated_count = 0;\n\n    -- Safety limit\n    EXIT WHEN batch_count > 10000;\n  END LOOP;\n\n  RAISE NOTICE 'Backfill completed: % batches, % rows updated', batch_count, batch_count * 10000;\nEND $$;",
+      "downSql": "-- Rollback backfill: reset column to NULL\nUPDATE \"users\" SET \"email_verified\" = NULL\nWHERE \"email_verified\" IS NOT NULL\n;",
+      "phase": "backfill",
+      "nonBlocking": true
+    },
+    {
+      "id": "013_3_not_null_users_email_verified",
+      "description": "Set NOT NULL on email_verified (contract)",
+      "upSql": "ALTER TABLE \"users\" ALTER COLUMN \"email_verified\" SET NOT NULL;",
+      "downSql": "ALTER TABLE \"users\" ALTER COLUMN \"email_verified\" DROP NOT NULL;",
+      "phase": "contract",
+      "nonBlocking": false
+    }
+  ],
+  "createdAt": "2026-12-15T18:13:43.442Z"
+}
