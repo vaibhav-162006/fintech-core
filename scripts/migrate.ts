@@ -648,7 +648,7 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
-  const databaseUrl = process.env.DATABASE_URL;
+  const databaseUrl = process.env.DATABASE_URL_DIRECT;
   if (!databaseUrl && (command === "run")) {
     console.error("ERROR: DATABASE_URL environment variable required for 'run' command");
     process.exit(1);

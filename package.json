@@ -13,7 +13,7 @@
     "test:data": "node --import tsx --test src/generate-data.test.ts",
     "generate": "tsx src/generate-data.ts",
     "load": "tsx --env-file=.env loadtest/run.ts",
-    "migrate": "tsx db/migrate.ts"
+    "migrate": "tsx --env-file=.env db/migrate.ts"
   },
   "keywords": [],
   "author": "",
